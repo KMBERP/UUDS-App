@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 import '../db/db_helper.dart';
 import '../models/models.dart';
 import '../utils/page_transitions.dart';
+import '../utils/storage_paths.dart';
 import '../utils/tag_scan_dialog.dart';
 import '../utils/theme.dart';
 import '../widgets/app_bottom_nav.dart';
@@ -98,7 +99,7 @@ class _AircraftGalleryScreenState extends State<AircraftGalleryScreen> with Sing
   }
 
   Future<void> _sharePhoto(InspectionPhoto p) async {
-    final file = File(p.filePath);
+    final file = StoragePaths.resolvePhotoFile(p.filePath);
     if (!await file.exists()) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -120,7 +121,7 @@ class _AircraftGalleryScreenState extends State<AircraftGalleryScreen> with Sing
     final selectedPhotos = _photos.where((p) => _selectedIds.contains(p.id)).toList();
     final files = <XFile>[];
     for (final p in selectedPhotos) {
-      final f = File(p.filePath);
+      final f = StoragePaths.resolvePhotoFile(p.filePath);
       if (await f.exists()) files.add(XFile(f.path));
     }
     if (files.isEmpty) {
@@ -159,7 +160,7 @@ class _AircraftGalleryScreenState extends State<AircraftGalleryScreen> with Sing
     if (confirm == true) {
       await DBHelper.instance.deletePhoto(p.id!);
       try {
-        final f = File(p.filePath);
+        final f = StoragePaths.resolvePhotoFile(p.filePath);
         if (await f.exists()) await f.delete();
       } catch (_) {}
       await _reload();
@@ -292,7 +293,7 @@ class _AircraftGalleryScreenState extends State<AircraftGalleryScreen> with Sing
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          File(p.filePath).existsSync()
+                          StoragePaths.resolvePhotoFile(p.filePath).existsSync()
                               // cacheWidth downsamples the *decode*, not
                               // just the display size - this is the actual
                               // fix for the app closing in large folders.
@@ -303,7 +304,7 @@ class _AircraftGalleryScreenState extends State<AircraftGalleryScreen> with Sing
                               // location, that exhausts memory and Android
                               // kills the app outright. 300px is more than
                               // enough detail for this thumbnail size.
-                              ? Image.file(File(p.filePath), fit: BoxFit.cover, cacheWidth: 300)
+                              ? Image.file(StoragePaths.resolvePhotoFile(p.filePath), fit: BoxFit.cover, cacheWidth: 300)
                               : Container(color: Colors.grey[300], child: const Icon(Icons.broken_image)),
                           Positioned(
                             left: 0,
@@ -475,7 +476,7 @@ class _AircraftGalleryScreenState extends State<AircraftGalleryScreen> with Sing
             leading: const Icon(Icons.label_important, color: Color(0xFFE65100)),
             title: Text('$locName (${locTags.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
             children: locTags.map((p) {
-              final file = File(p.filePath);
+              final file = StoragePaths.resolvePhotoFile(p.filePath);
               final hasPartNo = p.tagPartNo.trim().isNotEmpty;
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -544,7 +545,7 @@ class _AircraftGalleryScreenState extends State<AircraftGalleryScreen> with Sing
 
                           // Selected Folder Path
                           Text(
-                            'Folder: ${File(p.filePath).parent.path}',
+                            'Folder: ${StoragePaths.resolvePhotoFile(p.filePath).parent.path}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 10, color: Colors.black54, fontFamily: 'monospace'),

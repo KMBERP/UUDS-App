@@ -231,7 +231,8 @@ class _CameraScreenState extends State<CameraScreen> {
   /// and automatically routes them to the Part Tags folder without interrupting the camera.
   Future<void> _autoDetectTagInBackground(InspectionPhoto photo) async {
     try {
-      final extracted = await OcrUtil.extractTagFields(photo.filePath);
+      final resolvedPath = StoragePaths.resolvePhotoPath(photo.filePath);
+      final extracted = await OcrUtil.extractTagFields(resolvedPath);
       final raw = (extracted['rawText'] ?? '').toString().toUpperCase();
 
       // Automatically identify Emirates QA/F/0363 & airline repair tags
@@ -260,10 +261,12 @@ class _CameraScreenState extends State<CameraScreen> {
         );
 
         // Publish to dedicated Part_Tags storage folder without keeping duplicate in Photos
+        String updatedFilePath = photo.filePath;
         try {
-          final fileName = File(photo.filePath).uri.pathSegments.last;
+          final srcFile = StoragePaths.resolvePhotoFile(photo.filePath);
+          final fileName = srcFile.uri.pathSegments.last;
           final pubResult = await StoragePaths.publishToGallery(
-            sourcePath: photo.filePath,
+            sourcePath: srcFile.path,
             aircraftReg: widget.aircraft.regNo,
             inspectionTypeLabel: widget.type.label,
             location: widget.partLocation.name,
@@ -271,11 +274,23 @@ class _CameraScreenState extends State<CameraScreen> {
             isTag: true,
           );
           if (pubResult.success) {
-            // Remove duplicate from Photos to save phone storage
-            try {
-              final oldFile = File(photo.filePath);
-              if (await oldFile.exists()) await oldFile.delete();
-            } catch (_) {}
+            final newPublicPath = StoragePaths.publicPhotoPath(
+              aircraftReg: widget.aircraft.regNo,
+              inspectionTypeLabel: widget.type.label,
+              location: widget.partLocation.name,
+              fileName: fileName,
+              isTag: true,
+            );
+            final newPublicFile = File(newPublicPath);
+            if (newPublicFile.existsSync()) {
+              updatedFilePath = newPublicPath;
+              await DBHelper.instance.updatePhotoFilePath(photo.filePath, newPublicPath);
+              if (srcFile.path != newPublicPath && await srcFile.exists()) {
+                try {
+                  await srcFile.delete();
+                } catch (_) {}
+              }
+            }
           }
         } catch (_) {}
 
@@ -289,7 +304,7 @@ class _CameraScreenState extends State<CameraScreen> {
                 aircraftReg: photo.aircraftReg,
                 inspectionType: photo.inspectionType,
                 partLocation: photo.partLocation,
-                filePath: photo.filePath,
+                filePath: updatedFilePath,
                 timestamp: photo.timestamp,
                 remarks: photo.remarks,
                 tagPartNo: pNo,
@@ -382,11 +397,32 @@ class _CameraScreenState extends State<CameraScreen> {
         fileName: fileName,
         isTag: isTag,
       );
+      String storedFilePath = destPath;
       if (!published.success) {
         _galleryPublishFailures++;
         if (published.error != null && !_galleryPublishErrors.contains(published.error)) {
           _galleryPublishErrors.add(published.error!);
         }
+      } else {
+        // Single-storage: if the public copy is directly readable, point SQLite to it
+        // and remove the temporary private working copy immediately.
+        final pubPath = StoragePaths.publicPhotoPath(
+          aircraftReg: widget.aircraft.regNo,
+          inspectionTypeLabel: widget.type.label,
+          location: widget.partLocation.name,
+          fileName: fileName,
+          isTag: isTag,
+        );
+        try {
+          final pubFile = File(pubPath);
+          if (pubFile.existsSync()) {
+            final raf = pubFile.openSync(mode: FileMode.read);
+            raf.closeSync();
+            storedFilePath = pubPath;
+            final workingFile = File(destPath);
+            if (await workingFile.exists()) await workingFile.delete();
+          }
+        } catch (_) {}
       }
 
       final record = InspectionPhoto(
@@ -394,7 +430,7 @@ class _CameraScreenState extends State<CameraScreen> {
         aircraftReg: widget.aircraft.regNo,
         inspectionType: widget.type.label,
         partLocation: widget.partLocation.name,
-        filePath: destPath,
+        filePath: storedFilePath,
         timestamp: ts.toIso8601String(),
         remarks: _remarksController.text.trim(),
         isTag: isTag ? 1 : 0,
@@ -427,7 +463,7 @@ class _CameraScreenState extends State<CameraScreen> {
   Future<void> _deleteSessionPhoto(InspectionPhoto photo) async {
     await DBHelper.instance.deletePhoto(photo.id!);
     try {
-      final f = File(photo.filePath);
+      final f = StoragePaths.resolvePhotoFile(photo.filePath);
       if (await f.exists()) await f.delete();
     } catch (_) {}
     setState(() {
@@ -728,7 +764,7 @@ class _CameraScreenState extends State<CameraScreen> {
                                             ),
                                             borderRadius: BorderRadius.circular(8),
                                             image: DecorationImage(
-                                              image: ResizeImage(FileImage(File(photo.filePath)), width: 128),
+                                              image: ResizeImage(FileImage(StoragePaths.resolvePhotoFile(photo.filePath)), width: 128),
                                               fit: BoxFit.cover,
                                             ),
                                           ),

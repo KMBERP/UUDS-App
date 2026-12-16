@@ -95,10 +95,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadStats() async {
+    await StoragePaths.ensureMediaReadPermission();
+    // Silently remove redundant duplicate files from private storage and repair DB paths
+    await StoragePaths.cleanDuplicateStorageCopies();
     final s = await DBHelper.instance.getStats();
     final backups = await BackupUtil.findAvailableBackups();
-    // Silently remove redundant duplicate files from private storage to free up memory
-    StoragePaths.cleanDuplicateStorageCopies();
     if (mounted) {
       setState(() {
         _stats = s;

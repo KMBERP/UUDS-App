@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import '../db/db_helper.dart';
 import '../models/models.dart';
+import '../utils/storage_paths.dart';
 
 class PhotoViewerScreen extends StatefulWidget {
   final List<InspectionPhoto> photos;
@@ -67,7 +68,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
             if (photo.tagLocation.isNotEmpty) Text('Tag Location: ${photo.tagLocation}'),
             if (photo.tagQty.isNotEmpty) Text('Tag Qty: ${photo.tagQty}'),
             const SizedBox(height: 6),
-            Text('Saved at: ${File(photo.filePath).parent.path}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+            Text('Saved at: ${StoragePaths.resolvePhotoFile(photo.filePath).parent.path}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
           ],
         ),
       ),
@@ -76,7 +77,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
 
   Future<void> _sharePhoto(BuildContext context) async {
     final photo = _current;
-    final file = File(photo.filePath);
+    final file = StoragePaths.resolvePhotoFile(photo.filePath);
     if (!await file.exists()) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -110,7 +111,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
     if (confirm == true) {
       await DBHelper.instance.deletePhoto(photo.id!);
       try {
-        final f = File(photo.filePath);
+        final f = StoragePaths.resolvePhotoFile(photo.filePath);
         if (await f.exists()) await f.delete();
       } catch (_) {}
       if (context.mounted) Navigator.pop(context);
@@ -165,7 +166,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                         child: InteractiveViewer(
                           minScale: 0.5,
                           maxScale: 5,
-                          child: Image.file(File(p.filePath), cacheWidth: decodeWidth),
+                          child: Image.file(StoragePaths.resolvePhotoFile(p.filePath), cacheWidth: decodeWidth),
                         ),
                       ),
                       Positioned(
@@ -248,7 +249,7 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      File(_current.filePath).parent.path,
+                      StoragePaths.resolvePhotoFile(_current.filePath).parent.path,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white54, fontSize: 10.5),

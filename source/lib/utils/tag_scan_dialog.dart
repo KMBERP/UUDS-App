@@ -5,6 +5,7 @@ import '../db/db_helper.dart';
 import '../models/models.dart';
 import '../utils/theme.dart';
 import 'ocr_util.dart';
+import 'storage_paths.dart';
 import 'text_formatters.dart';
 
 /// Shows a streamlined, fast review dialog for tag OCR containing ONLY the 3 relevant fields:
@@ -20,7 +21,8 @@ Future<bool> showTagScanDialog(BuildContext context, InspectionPhoto photo) asyn
     builder: (_) => const Center(child: CircularProgressIndicator(color: Colors.white)),
   );
 
-  final extracted = await OcrUtil.extractTagFields(photo.filePath);
+  final resolvedPath = StoragePaths.resolvePhotoPath(photo.filePath);
+  final extracted = await OcrUtil.extractTagFields(resolvedPath);
   if (context.mounted) Navigator.pop(context); // close loading spinner
   if (!context.mounted) return false;
 
@@ -39,7 +41,7 @@ Future<bool> showTagScanDialog(BuildContext context, InspectionPhoto photo) asyn
   );
 
   final error = extracted['error']?.toString();
-  final file = File(photo.filePath);
+  final file = File(resolvedPath);
   bool aiScanning = false;
 
   final result = await showDialog<bool>(
@@ -176,7 +178,7 @@ Future<bool> showTagScanDialog(BuildContext context, InspectionPhoto photo) asyn
                                 }
 
                                 if (apiKey != null && apiKey.isNotEmpty) {
-                                  final aiData = await OcrUtil.extractWithGemini(photo.filePath, apiKey);
+                                  final aiData = await OcrUtil.extractWithGemini(resolvedPath, apiKey);
                                   if (aiData != null) {
                                     setDialogState(() {
                                       if ((aiData['partNo'] ?? '').toString().isNotEmpty) {

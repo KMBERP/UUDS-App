@@ -6,6 +6,7 @@ import '../db/db_helper.dart';
 import '../models/models.dart';
 import '../utils/ocr_util.dart';
 import '../utils/page_transitions.dart';
+import '../utils/storage_paths.dart';
 import '../utils/tag_scan_dialog.dart';
 import '../utils/text_formatters.dart';
 import '../utils/theme.dart';
@@ -103,7 +104,7 @@ class _AllPartTagsScreenState extends State<AllPartTagsScreen> {
   String _displayFolderPath(InspectionPhoto p) {
     // Shows the exact storage directory path on device
     try {
-      final file = File(p.filePath);
+      final file = StoragePaths.resolvePhotoFile(p.filePath);
       return file.parent.path;
     } catch (_) {
       return 'Pictures/UUDS/Part_Tags/${p.aircraftReg}/${p.inspectionType}/${p.partLocation}';
@@ -111,7 +112,7 @@ class _AllPartTagsScreenState extends State<AllPartTagsScreen> {
   }
 
   Future<void> _shareTag(InspectionPhoto p) async {
-    final file = File(p.filePath);
+    final file = StoragePaths.resolvePhotoFile(p.filePath);
     if (!await file.exists()) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo file not found on disk')));
       return;
@@ -123,7 +124,7 @@ class _AllPartTagsScreenState extends State<AllPartTagsScreen> {
         'User: ${_idLabel(p)}\n'
         'Folder: ${_displayFolderPath(p)}\n'
         'Date: ${_formatDate(p.timestamp)} ${_formatTime(p.timestamp)}';
-    await Share.shareXFiles([XFile(p.filePath)], text: text);
+    await Share.shareXFiles([XFile(file.path)], text: text);
   }
 
   Future<void> _deleteTag(InspectionPhoto p) async {
@@ -145,7 +146,7 @@ class _AllPartTagsScreenState extends State<AllPartTagsScreen> {
     if (confirm == true && p.id != null) {
       await DBHelper.instance.deletePhoto(p.id!);
       try {
-        final f = File(p.filePath);
+        final f = StoragePaths.resolvePhotoFile(p.filePath);
         if (await f.exists()) await f.delete();
       } catch (_) {}
       await _loadTags();
@@ -159,7 +160,7 @@ class _AllPartTagsScreenState extends State<AllPartTagsScreen> {
       text: photo.tagLocation.isNotEmpty ? photo.tagLocation : photo.partLocation,
     );
 
-    final file = File(photo.filePath);
+    final file = StoragePaths.resolvePhotoFile(photo.filePath);
     bool aiScanning = false;
 
     final saved = await showDialog<bool>(
@@ -299,7 +300,7 @@ class _AllPartTagsScreenState extends State<AllPartTagsScreen> {
                             }
 
                             if (apiKey != null && apiKey.isNotEmpty) {
-                              final aiData = await OcrUtil.extractWithGemini(photo.filePath, apiKey);
+                              final aiData = await OcrUtil.extractWithGemini(file.path, apiKey);
                               if (aiData != null) {
                                 setDialogState(() {
                                   if ((aiData['partNo'] ?? '').toString().isNotEmpty) {
@@ -622,7 +623,7 @@ class _AllPartTagsScreenState extends State<AllPartTagsScreen> {
   /// - Selected Folder Path
   /// - 1-Click OCR verification button
   Widget _buildCleanTagCard(InspectionPhoto photo, List<InspectionPhoto> list, int index) {
-    final file = File(photo.filePath);
+    final file = StoragePaths.resolvePhotoFile(photo.filePath);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),

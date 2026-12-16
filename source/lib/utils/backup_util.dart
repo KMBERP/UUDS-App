@@ -26,8 +26,9 @@ class BackupUtil {
     final zipPath = '${backupsDir.path}/UUDS_Backup_$stamp.zip';
 
     final archive = Archive();
+    final addedRelPaths = <String>{};
 
-    Future<void> scanAndAdd(Directory dir) async {
+    Future<void> scanAndAdd(Directory dir, String rootPath) async {
       if (!await dir.exists()) return;
       await for (final entity in dir.list()) {
         if (entity is! Directory) continue;
@@ -35,7 +36,7 @@ class BackupUtil {
         if (name == 'Backups' || name == 'Reports') continue;
 
         if (name == 'Photos' || name == 'Part_Tags') {
-          await scanAndAdd(entity);
+          await scanAndAdd(entity, rootPath);
           continue;
         }
 
@@ -51,9 +52,13 @@ class BackupUtil {
 
             await for (final fileEntity in locEntity.list(recursive: true)) {
               if (fileEntity is File) {
-                final relPath = fileEntity.path.substring(photosRoot.path.length + 1);
-                final bytes = await fileEntity.readAsBytes();
-                archive.addFile(ArchiveFile('UUDS_Aero_Photos/$relPath', bytes.length, bytes));
+                final relPath = fileEntity.path.substring(rootPath.length + 1);
+                if (addedRelPaths.add(relPath)) {
+                  try {
+                    final bytes = await fileEntity.readAsBytes();
+                    archive.addFile(ArchiveFile('UUDS_Aero_Photos/$relPath', bytes.length, bytes));
+                  } catch (_) {}
+                }
               }
             }
           }
@@ -62,7 +67,11 @@ class BackupUtil {
     }
 
     if (await photosRoot.exists()) {
-      await scanAndAdd(photosRoot);
+      await scanAndAdd(photosRoot, photosRoot.path);
+    }
+    final publicRoot = Directory(StoragePaths.publicRootPath);
+    if (await publicRoot.exists()) {
+      await scanAndAdd(publicRoot, publicRoot.path);
     }
 
     final dbFile = File(dbPath);

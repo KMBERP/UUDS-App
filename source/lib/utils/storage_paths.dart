@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+import '../db/db_helper.dart';
 
 /// Everything to do with where UUDS photos/backups/reports live on disk.
 ///
@@ -23,19 +25,73 @@ class StoragePaths {
   StoragePaths._();
 
   static const MethodChannel _mediaChannel = MethodChannel('uuds/photo_store');
+  static const String publicRootPath = '/storage/emulated/0/Pictures/UUDS';
+  static String? _cachedRootPath;
 
   static String sanitizePathComponent(String s) => s.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
   static String sanitizeFileName(String s) => s.trim().replaceAll(RegExp(r'[\\/:*?"<>|\s]'), '_');
 
   static String _sanitize(String s) => sanitizePathComponent(s);
 
+  /// Requests Android media/storage read permission so photos stored in
+  /// `Pictures/UUDS` can be read back directly by the app on Android 10-15+.
+  static Future<void> ensureMediaReadPermission() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final photosStatus = await Permission.photos.status;
+      if (!photosStatus.isGranted && !photosStatus.isLimited) {
+        await Permission.photos.request();
+      }
+      final storageStatus = await Permission.storage.status;
+      if (!storageStatus.isGranted) {
+        await Permission.storage.request();
+      }
+    } catch (_) {}
+  }
+
+  /// Resolves a stored photo path to an existing file on disk, seamlessly
+  /// falling back between private app storage (`Android/data/.../UUDS/...`)
+  /// and public shared storage (`Pictures/UUDS/...`).
+  static String resolvePhotoPath(String storedPath) {
+    if (storedPath.isEmpty) return storedPath;
+    if (File(storedPath).existsSync()) return storedPath;
+
+    const marker = '/UUDS/';
+    final idx = storedPath.indexOf(marker);
+    if (idx != -1) {
+      final rel = storedPath.substring(idx + marker.length);
+      final publicCandidate = '$publicRootPath/$rel';
+      if (File(publicCandidate).existsSync()) return publicCandidate;
+
+      if (_cachedRootPath != null) {
+        final privateCandidate = '$_cachedRootPath/$rel';
+        if (File(privateCandidate).existsSync()) return privateCandidate;
+      }
+    }
+    return storedPath;
+  }
+
+  static File resolvePhotoFile(String storedPath) => File(resolvePhotoPath(storedPath));
+
+  /// Expected public path in `Pictures/UUDS/...` after `publishToGallery`.
+  static String publicPhotoPath({
+    required String aircraftReg,
+    required String inspectionTypeLabel,
+    required String location,
+    required String fileName,
+    bool isTag = false,
+  }) {
+    final sub = isTag ? 'Part_Tags' : 'Photos';
+    return '$publicRootPath/$sub/${_sanitize(aircraftReg)}/${_sanitize(inspectionTypeLabel)}/${_sanitize(location)}/${sanitizeFileName(fileName)}';
+  }
+
   /// Cleans redundant duplicate copies from Android/data that already exist in Pictures/UUDS,
-  /// immediately freeing up phone memory.
+  /// updates SQLite `filePath` to point to the public file, and repairs any missing paths.
   static Future<int> cleanDuplicateStorageCopies() async {
     int cleaned = 0;
     try {
       final workingRoot = await root();
-      final publicRoot = Directory('/storage/emulated/0/Pictures/UUDS');
+      final publicRoot = Directory(publicRootPath);
       if (await publicRoot.exists()) {
         await for (final entity in workingRoot.list(recursive: true)) {
           if (entity is File && entity.path.toLowerCase().endsWith('.jpg')) {
@@ -43,6 +99,10 @@ class StoragePaths {
             final publicFile = File('${publicRoot.path}$relPath');
             if (publicFile.existsSync() && publicFile.lengthSync() == entity.lengthSync()) {
               try {
+                // Verify we actually have read access to the public file before deleting working copy
+                final raf = publicFile.openSync(mode: FileMode.read);
+                raf.closeSync();
+                await DBHelper.instance.updatePhotoFilePath(entity.path, publicFile.path);
                 entity.deleteSync();
                 cleaned++;
               } catch (_) {}
@@ -50,15 +110,16 @@ class StoragePaths {
           }
         }
       }
+      await DBHelper.instance.repairMissingPhotoPaths(publicRootPath);
     } catch (_) {}
     return cleaned;
   }
 
-  /// `Android/data/<pkg>/files/UUDS` — created if missing. Single source of
-  /// truth for everything the app itself reads back.
+  /// `Android/data/<pkg>/files/UUDS` — created if missing.
   static Future<Directory> root() async {
     final base = await getExternalStorageDirectory();
     final dir = Directory('${base!.path}/UUDS');
+    _cachedRootPath = dir.path;
     if (!await dir.exists()) await dir.create(recursive: true);
     return dir;
   }

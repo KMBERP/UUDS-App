@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../models/models.dart';
@@ -627,6 +628,38 @@ class DBHelper {
       }
     }
     return cleanedCount;
+  }
+
+  // ---------- Photo Path Repair / Sync ----------
+  Future<void> updatePhotoFilePath(String oldPath, String newPath) async {
+    final db = await database;
+    await db.update('photos', {'filePath': newPath}, where: 'filePath = ?', whereArgs: [oldPath]);
+  }
+
+  /// Repairs photo rows whose `filePath` no longer exists (e.g. after private
+  /// working copy was purged) by checking if the file exists under [publicRootPath].
+  Future<int> repairMissingPhotoPaths(String publicRootPath) async {
+    final db = await database;
+    final rows = await db.query('photos', columns: ['id', 'filePath']);
+    int repaired = 0;
+    for (final row in rows) {
+      final id = row['id'] as int?;
+      final fp = row['filePath'] as String? ?? '';
+      if (id == null || fp.isEmpty) continue;
+      if (File(fp).existsSync()) continue;
+
+      final marker = '/UUDS/';
+      final idx = fp.indexOf(marker);
+      if (idx != -1) {
+        final rel = fp.substring(idx + marker.length);
+        final candidate = '$publicRootPath/$rel';
+        if (File(candidate).existsSync()) {
+          await db.update('photos', {'filePath': candidate}, where: 'id = ?', whereArgs: [id]);
+          repaired++;
+        }
+      }
+    }
+    return repaired;
   }
 
   // ---------- Stats (for Home dashboard) ----------
