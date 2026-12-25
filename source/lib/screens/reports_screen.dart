@@ -121,7 +121,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   /// raw photo (several photos are often taken of the same part).
   List<InspectionPhoto> get _taggedPhotos {
     return _photos.where((p) {
-      if (p.tagPartNo.trim().isEmpty) return false;
+      if (p.isTag != 1 && p.tagPartNo.trim().isEmpty) return false;
       if (_selectedInspector != null && p.employeeName != _selectedInspector) return false;
       if (_selectedType != null && p.inspectionType != _selectedType) return false;
       return true;

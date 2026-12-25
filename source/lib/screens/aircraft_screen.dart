@@ -20,6 +20,7 @@ class AircraftScreen extends StatefulWidget {
 
 class _AircraftScreenState extends State<AircraftScreen> {
   List<Aircraft> _aircraft = [];
+  Map<String, Map<String, int>> _counts = {};
   bool _loading = true;
 
   // Admin-only bulk delete.
@@ -34,8 +35,11 @@ class _AircraftScreenState extends State<AircraftScreen> {
 
   Future<void> _load() async {
     final list = await DBHelper.instance.getAircraft();
+    final counts = await DBHelper.instance.getAircraftCounts(widget.type.label);
+    if (!mounted) return;
     setState(() {
       _aircraft = list;
+      _counts = counts;
       _loading = false;
     });
   }
@@ -191,9 +195,9 @@ class _AircraftScreenState extends State<AircraftScreen> {
   }
 
   void _goNext(Aircraft ac) {
-    Navigator.of(context).push(
-      fadeSlideRoute(PartLocationScreen(employee: widget.employee, type: widget.type, aircraft: ac)),
-    );
+    Navigator.of(context)
+        .push(fadeSlideRoute(PartLocationScreen(employee: widget.employee, type: widget.type, aircraft: ac)))
+        .then((_) => _load());
   }
 
   @override
@@ -258,6 +262,10 @@ class _AircraftScreenState extends State<AircraftScreen> {
                                       )
                                     : CircleAvatar(backgroundColor: kPrimary.withOpacity(0.1), child: Icon(Icons.flight, color: kPrimary)),
                                 title: Text(a.regNo, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                                subtitle: Text(
+                                  'Locations: ${_counts[a.regNo]?['locations'] ?? 0}  ·  Pics: ${_counts[a.regNo]?['pics'] ?? 0}',
+                                  style: const TextStyle(fontSize: 12.5, color: Colors.black54, fontWeight: FontWeight.w500),
+                                ),
                                 trailing: _bulkMode
                                     ? null
                                     : Row(

@@ -598,22 +598,13 @@ class DBHelper {
       ).trim();
       pNo = pNo.replaceAll(RegExp(r'^[,.\s\-#:]+|[,.\s\-#:]+$'), '').trim();
 
+      // Only clean genuine OCR noise, never overwrite valid multi-word descriptions
       if (desc.isNotEmpty) {
         final upper = desc.toUpperCase();
-        if (upper.contains('STOW') || upper.contains('3TOL') || upper.contains('RUST') || upper.contains('BUST')) {
+        if (upper.contains('3TOL') || upper.contains('TOLA') || upper.contains('RIPNON')) {
           desc = 'BUSTLE STOWAGE';
-        } else if (upper.contains('FOLD') || upper.contains('TABL')) {
-          desc = 'FOLDABLE TABLE';
-        } else if (upper.contains('SLID') || upper.contains('SLDG')) {
-          desc = 'SLIDING DOOR';
-        } else if (upper.contains('DOOR') || upper.contains('D.QQ.R') || upper.contains('QQQ')) {
+        } else if (upper.contains('D.QQ.R') || upper.contains('D00R') || upper.contains('QQQ')) {
           desc = 'DOOR';
-        } else if (upper.endsWith('ANEL') || upper.contains('PANEL') || upper.contains('PANL')) {
-          desc = 'ACCESS PANEL';
-        } else if (upper.contains('SEAT')) {
-          desc = 'PASSENGER SEAT';
-        } else if (upper.contains('BAR') || upper.contains('FWD')) {
-          desc = 'FORWARD BAR';
         } else if (upper.contains('Æ') || upper.startsWith('AC REGN') || upper.startsWith('A6-')) {
           desc = '';
         }
@@ -693,5 +684,70 @@ class DBHelper {
       'todayReceiving': todayReceiving,
       'todayDispatch': todayDispatch,
     };
+  }
+
+  /// Returns per-aircraft counts for the Aircraft selection screen:
+  /// `regNo -> {'locations': N, 'pics': M}` (pics filtered by [inspectionType]).
+  Future<Map<String, Map<String, int>>> getAircraftCounts(String inspectionType) async {
+    final db = await database;
+    final result = <String, Map<String, int>>{};
+
+    final locRows = await db.rawQuery('''
+      SELECT a.regNo AS regNo, COUNT(pl.id) AS locCount
+      FROM aircraft a
+      LEFT JOIN part_locations pl ON pl.aircraftId = a.id
+      GROUP BY a.id, a.regNo
+    ''');
+    for (final r in locRows) {
+      final reg = r['regNo'] as String? ?? '';
+      if (reg.isEmpty) continue;
+      result[reg] = {
+        'locations': (r['locCount'] as int?) ?? 0,
+        'pics': 0,
+      };
+    }
+
+    final photoRows = await db.rawQuery('''
+      SELECT aircraftReg, COUNT(*) AS picCount
+      FROM photos
+      WHERE inspectionType = ?
+      GROUP BY aircraftReg
+    ''', [inspectionType]);
+    for (final r in photoRows) {
+      final reg = r['aircraftReg'] as String? ?? '';
+      if (reg.isEmpty) continue;
+      final entry = result.putIfAbsent(reg, () => {'locations': 0, 'pics': 0});
+      entry['pics'] = (r['picCount'] as int?) ?? 0;
+    }
+
+    return result;
+  }
+
+  /// Returns per-location counts for [aircraftReg] and [inspectionType]:
+  /// `partLocation -> {'pics': M, 'tags': T}`.
+  Future<Map<String, Map<String, int>>> getLocationCounts(
+    String aircraftReg,
+    String inspectionType,
+  ) async {
+    final db = await database;
+    final result = <String, Map<String, int>>{};
+    final rows = await db.rawQuery('''
+      SELECT partLocation,
+             COUNT(*) AS picCount,
+             SUM(CASE WHEN isTag = 1 OR TRIM(tagPartNo) != '' THEN 1 ELSE 0 END) AS tagCount
+      FROM photos
+      WHERE aircraftReg = ? AND inspectionType = ?
+      GROUP BY partLocation
+    ''', [aircraftReg, inspectionType]);
+
+    for (final r in rows) {
+      final loc = r['partLocation'] as String? ?? '';
+      if (loc.isEmpty) continue;
+      result[loc] = {
+        'pics': (r['picCount'] as int?) ?? 0,
+        'tags': (r['tagCount'] as int?) ?? 0,
+      };
+    }
+    return result;
   }
 }

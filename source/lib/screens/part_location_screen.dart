@@ -27,6 +27,7 @@ class PartLocationScreen extends StatefulWidget {
 
 class _PartLocationScreenState extends State<PartLocationScreen> {
   List<PartLocation> _locations = [];
+  Map<String, Map<String, int>> _counts = {};
   bool _loading = true;
 
   // Admin-only bulk delete.
@@ -41,8 +42,11 @@ class _PartLocationScreenState extends State<PartLocationScreen> {
 
   Future<void> _load() async {
     final list = await DBHelper.instance.getPartLocations(widget.aircraft.id!);
+    final counts = await DBHelper.instance.getLocationCounts(widget.aircraft.regNo, widget.type.label);
+    if (!mounted) return;
     setState(() {
       _locations = list;
+      _counts = counts;
       _loading = false;
     });
   }
@@ -469,6 +473,10 @@ class _PartLocationScreenState extends State<PartLocationScreen> {
                                   )
                                 : CircleAvatar(backgroundColor: kPrimary.withOpacity(0.1), child: Icon(Icons.place_outlined, color: kPrimary)),
                             title: Text(l.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                            subtitle: Text(
+                              'Pics: ${_counts[l.name]?['pics'] ?? 0}  ·  Tags: ${_counts[l.name]?['tags'] ?? 0}',
+                              style: const TextStyle(fontSize: 12.5, color: Colors.black54, fontWeight: FontWeight.w500),
+                            ),
                             trailing: _bulkMode
                                 ? null
                                 : Row(

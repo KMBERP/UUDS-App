@@ -233,18 +233,10 @@ class _CameraScreenState extends State<CameraScreen> {
     try {
       final resolvedPath = StoragePaths.resolvePhotoPath(photo.filePath);
       final extracted = await OcrUtil.extractTagFields(resolvedPath);
-      final raw = (extracted['rawText'] ?? '').toString().toUpperCase();
 
-      // Automatically identify Emirates QA/F/0363 & airline repair tags
-      final bool isTag = raw.contains('ENGINEERING DEPARTMENT') ||
-                         raw.contains('AIRCRAFT COMPONENT') ||
-                         raw.contains('IDENTIFICATION TAG') ||
-                         raw.contains('QA/F/0363') ||
-                         raw.contains('PART NO') ||
-                         raw.contains('REASON FOR REMOVAL') ||
-                         raw.contains('SERVICEABLE') ||
-                         raw.contains('UNSERVICEABLE') ||
-                         (raw.contains('P/N') && raw.contains('S/N'));
+      // Strict full-focus check: only mark as Tag when the tag is the main
+      // full-focus subject of the photo (ignores half-visible/background tags).
+      final bool isTag = extracted['isFullFocusTag'] == true;
 
       if (isTag && photo.id != null) {
         final pNo = (extracted['partNo'] ?? '').toString();
@@ -260,11 +252,18 @@ class _CameraScreenState extends State<CameraScreen> {
           qty: qty,
         );
 
-        // Publish to dedicated Part_Tags storage folder without keeping duplicate in Photos
+        // Publish to dedicated Part_Tags storage folder in uniform TAG_... naming style
         String updatedFilePath = photo.filePath;
         try {
           final srcFile = StoragePaths.resolvePhotoFile(photo.filePath);
-          final fileName = srcFile.uri.pathSegments.last;
+          final stamp = DateFormat('yyyyMMdd_HHmmss_SSS').format(DateTime.parse(photo.timestamp));
+          final fileName = StoragePaths.buildTagFileName(
+            aircraftReg: widget.aircraft.regNo,
+            inspectionTypeLabel: widget.type.label,
+            location: widget.partLocation.name,
+            partNo: pNo,
+            stamp: stamp,
+          );
           final pubResult = await StoragePaths.publishToGallery(
             sourcePath: srcFile.path,
             aircraftReg: widget.aircraft.regNo,
@@ -381,10 +380,15 @@ class _CameraScreenState extends State<CameraScreen> {
       final dir = await _targetDirectory(isTag: isTag);
       final ts = DateTime.now();
       final stamp = DateFormat('yyyyMMdd_HHmmss_SSS').format(ts);
-      final prefix = isTag ? 'TAG' : 'IMG';
       final cleanLoc = StoragePaths.sanitizeFileName(widget.partLocation.name);
-      final fileName =
-          '${prefix}_${widget.aircraft.regNo}_${widget.type.label}_${cleanLoc}_$stamp.jpg';
+      final fileName = isTag
+          ? StoragePaths.buildTagFileName(
+              aircraftReg: widget.aircraft.regNo,
+              inspectionTypeLabel: widget.type.label,
+              location: widget.partLocation.name,
+              stamp: stamp,
+            )
+          : 'IMG_${widget.aircraft.regNo}_${widget.type.label}_${cleanLoc}_$stamp.jpg';
       final destPath = '${dir.path}/$fileName';
       await File(sourcePath).copy(destPath);
 

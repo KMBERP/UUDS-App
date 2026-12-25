@@ -31,6 +31,25 @@ class StoragePaths {
   static String sanitizePathComponent(String s) => s.trim().replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
   static String sanitizeFileName(String s) => s.trim().replaceAll(RegExp(r'[\\/:*?"<>|\s]'), '_');
 
+  /// Builds a uniform, easy-to-read filename for all Tag photos:
+  /// `TAG_<Aircraft>_<Type>_<Location>[_<PartNo>]_<stamp>.jpg`
+  static String buildTagFileName({
+    required String aircraftReg,
+    required String inspectionTypeLabel,
+    required String location,
+    String partNo = '',
+    required String stamp,
+  }) {
+    final ac = sanitizeFileName(aircraftReg);
+    final type = sanitizeFileName(inspectionTypeLabel);
+    final loc = sanitizeFileName(location);
+    final pn = sanitizeFileName(partNo.toUpperCase());
+    if (pn.isNotEmpty && pn != 'N_A') {
+      return 'TAG_${ac}_${type}_${loc}_${pn}_$stamp.jpg';
+    }
+    return 'TAG_${ac}_${type}_${loc}_$stamp.jpg';
+  }
+
   static String _sanitize(String s) => sanitizePathComponent(s);
 
   /// Requests Android media/storage read permission so photos stored in

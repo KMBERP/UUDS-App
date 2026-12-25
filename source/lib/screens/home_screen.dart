@@ -5,14 +5,12 @@ import 'package:path/path.dart' as p;
 import '../db/db_helper.dart';
 import '../models/models.dart';
 import '../utils/backup_util.dart';
-import '../utils/build_info.dart';
 import '../utils/page_transitions.dart';
 import '../utils/session.dart';
 import '../utils/storage_paths.dart';
 import '../utils/theme.dart';
 import '../widgets/app_bottom_nav.dart';
 import '../widgets/inspection_type_card.dart';
-import '../widgets/version_control_dialog.dart';
 import 'aircraft_screen.dart';
 import 'employee_screen.dart';
 
@@ -407,20 +405,8 @@ class _HomeScreenState extends State<HomeScreen> {
             child: RefreshIndicator(
               onRefresh: _loadStats,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
                 children: [
-                  const Text(
-                    'WELCOME TO',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12.5,
-                      letterSpacing: 2.5,
-                      fontWeight: FontWeight.w700,
-                      shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
-                    ),
-                  ),
-                  const SizedBox(height: 3),
                   const Text(
                     'UUDS PARTS INSPECTION',
                     textAlign: TextAlign.center,
@@ -432,70 +418,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Aviation Maintenance Quality Assurance',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Center(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => VersionControlDialog.show(context),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.55),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white38, width: 0.8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.verified_user_outlined, size: 12, color: Colors.white70),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Build: $kBuildId · Version Control',
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontFamily: 'monospace', fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: _showRestoreDialog,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1D4ED8).withOpacity(0.85),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white30, width: 1),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.settings_backup_restore_rounded, size: 14, color: Colors.white),
-                            SizedBox(width: 6),
-                            Text(
-                              'Restore Data from Backup',
-                              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   if (_availableBackups.isNotEmpty && (_stats['aircraft'] ?? 0) == 0)
                     _restoreBanner(_availableBackups.first),
                   _statsCard(),
