@@ -405,8 +405,20 @@ class _HomeScreenState extends State<HomeScreen> {
             child: RefreshIndicator(
               onRefresh: _loadStats,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
                 children: [
+                  const Text(
+                    'WELCOME TO',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12.5,
+                      letterSpacing: 2.5,
+                      fontWeight: FontWeight.w700,
+                      shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+                    ),
+                  ),
+                  const SizedBox(height: 3),
                   const Text(
                     'UUDS PARTS INSPECTION',
                     textAlign: TextAlign.center,
@@ -418,7 +430,44 @@ class _HomeScreenState extends State<HomeScreen> {
                       shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Aviation Maintenance Quality Assurance',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: _showRestoreDialog,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1D4ED8).withOpacity(0.85),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white30, width: 1),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.settings_backup_restore_rounded, size: 14, color: Colors.white),
+                            SizedBox(width: 6),
+                            Text(
+                              'Restore Data from Backup',
+                              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   if (_availableBackups.isNotEmpty && (_stats['aircraft'] ?? 0) == 0)
                     _restoreBanner(_availableBackups.first),
                   _statsCard(),
