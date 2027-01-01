@@ -34,6 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Employee? _matchedEmployee;
   bool _searched = false;
   List<Employee> _suggestions = [];
+  List<Employee> _allEmployees = [];
 
   DateTime? _lastBackPress;
 
@@ -93,17 +94,27 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadStats() async {
-    await StoragePaths.ensureMediaReadPermission();
-    // Silently remove redundant duplicate files from private storage and repair DB paths
-    await StoragePaths.cleanDuplicateStorageCopies();
+    // Load employee list and dashboard stats first so ID entry is instant
+    final employees = await DBHelper.instance.getEmployees();
     final s = await DBHelper.instance.getStats();
-    final backups = await BackupUtil.findAvailableBackups();
     if (mounted) {
       setState(() {
+        _allEmployees = employees;
         _stats = s;
-        _availableBackups = backups;
       });
     }
+
+    // Run storage cleanup & backup scan after UI settles so startup & typing never lag
+    Future.delayed(const Duration(milliseconds: 800), () async {
+      await StoragePaths.ensureMediaReadPermission();
+      await StoragePaths.cleanDuplicateStorageCopies();
+      final backups = await BackupUtil.findAvailableBackups();
+      if (mounted) {
+        setState(() {
+          _availableBackups = backups;
+        });
+      }
+    });
   }
 
   List<File> _availableBackups = [];
@@ -284,8 +295,27 @@ class _HomeScreenState extends State<HomeScreen> {
       });
       return;
     }
-    final emp = await DBHelper.instance.getEmployeeByIdInput(trimmed);
-    final suggestions = await DBHelper.instance.getEmployeesByIdPrefix(trimmed);
+
+    Employee? emp;
+    List<Employee> suggestions;
+    if (_allEmployees.isNotEmpty) {
+      // Instant in-memory matching (0ms) so typing never lags
+      final upper = trimmed.toUpperCase();
+      final normalized = upper.startsWith('UUDS-') ? upper.substring(5) : upper;
+      for (final e in _allEmployees) {
+        if (e.idNumber.toUpperCase() == normalized) {
+          emp = e;
+          break;
+        }
+      }
+      suggestions = _allEmployees
+          .where((e) => e.idNumber.toUpperCase().startsWith(normalized))
+          .toList();
+    } else {
+      emp = await DBHelper.instance.getEmployeeByIdInput(trimmed);
+      suggestions = await DBHelper.instance.getEmployeesByIdPrefix(trimmed);
+    }
+
     if (!mounted) return;
     setState(() {
       _matchedEmployee = emp;

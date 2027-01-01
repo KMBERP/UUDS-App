@@ -62,6 +62,7 @@ class _CameraScreenState extends State<CameraScreen> {
 
   // Tap-to-focus indicator (technical reticle shown where user tapped)
   Offset? _focusPoint;
+  DateTime? _lastManualFocusTime;
 
   // Hardware camera button & side key channel
   static const MethodChannel _hardwareKeysChannel = MethodChannel('uuds/hardware_keys');
@@ -100,9 +101,15 @@ class _CameraScreenState extends State<CameraScreen> {
   }
 
   Future<void> _startController(CameraDescription desc) async {
-    // ResolutionPreset.high (1080p) provides instant sensor capture with crisp quality and zero shutter lag
-    final controller = CameraController(desc, ResolutionPreset.high, enableAudio: false);
-    await controller.initialize();
+    CameraController controller;
+    try {
+      // ResolutionPreset.veryHigh gives crisp, sharp detail for part & tag photos
+      controller = CameraController(desc, ResolutionPreset.veryHigh, enableAudio: false);
+      await controller.initialize();
+    } catch (_) {
+      controller = CameraController(desc, ResolutionPreset.high, enableAudio: false);
+      await controller.initialize();
+    }
     if (!mounted) return;
     final minZoom = await controller.getMinZoomLevel();
     final maxZoom = await controller.getMaxZoomLevel();
@@ -181,12 +188,15 @@ class _CameraScreenState extends State<CameraScreen> {
       details.localPosition.dx / constraints.maxWidth,
       details.localPosition.dy / constraints.maxHeight,
     );
-    setState(() => _focusPoint = details.localPosition);
+    setState(() {
+      _focusPoint = details.localPosition;
+      _lastManualFocusTime = DateTime.now();
+    });
     try {
+      await _controller!.setFocusMode(FocusMode.auto);
+      await _controller!.setExposureMode(FocusMode.auto);
       await _controller!.setFocusPoint(point);
       await _controller!.setExposurePoint(point);
-      await _controller!.setFocusMode(FocusMode.auto);
-      await _controller!.setExposureMode(ExposureMode.auto);
       HapticFeedback.selectionClick();
     } catch (_) {}
     Future.delayed(const Duration(milliseconds: 1400), () {
@@ -208,8 +218,26 @@ class _CameraScreenState extends State<CameraScreen> {
     setState(() => _capturing = true);
     HapticFeedback.mediumImpact();
     try {
-      // Direct high-speed shutter snapshot without blocking auto-focus locks
+      // Ensure the lens focuses cleanly before shutter fires so photos aren't blurry
+      final recentlyFocused = _lastManualFocusTime != null &&
+          DateTime.now().difference(_lastManualFocusTime!) < const Duration(seconds: 3);
+      if (!recentlyFocused) {
+        try {
+          await _controller!.setFocusMode(FocusMode.auto);
+          await _controller!.setFocusPoint(const Offset(0.5, 0.5));
+          await _controller!.setExposurePoint(const Offset(0.5, 0.5));
+          await Future.delayed(const Duration(milliseconds: 280));
+        } catch (_) {}
+      }
+      try {
+        await _controller!.setFocusMode(FocusMode.locked);
+      } catch (_) {}
+
       final xfile = await _controller!.takePicture();
+
+      try {
+        await _controller!.setFocusMode(FocusMode.auto);
+      } catch (_) {}
 
       final savedPhoto = await _saveSourceFile(xfile.path);
       if (savedPhoto == null && mounted) {

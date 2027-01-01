@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../db/db_helper.dart';
 import '../utils/page_transitions.dart';
 import '../utils/theme.dart';
 import 'home_screen.dart';
@@ -20,13 +21,15 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   bool _paused = false;
 
-  static const int _waitSeconds = 5;
+  static const int _waitSeconds = 2;
   static const String _slogan = 'Auto-organize aircraft part photos and generate emails automatically';
 
   @override
   void initState() {
     super.initState();
-    _textController = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+    // Pre-warm SQLite database during splash so HomeScreen & ID entry are instant
+    DBHelper.instance.database;
+    _textController = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
     _fadeIn = CurvedAnimation(parent: _textController, curve: Curves.easeOut);
     _scaleIn = Tween<double>(begin: 0.85, end: 1.0).animate(
       CurvedAnimation(parent: _textController, curve: Curves.easeOutBack),
@@ -52,8 +55,8 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     // Slogan types itself out letter-by-letter, starting just after the
     // logo/title finish fading in, then holds (with a blinking cursor)
     // for the rest of the splash wait.
-    _sloganController = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
-    Future.delayed(const Duration(milliseconds: 500), () {
+    _sloganController = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+    Future.delayed(const Duration(milliseconds: 200), () {
       if (mounted && !_paused) _sloganController.forward();
     });
   }
