@@ -194,7 +194,7 @@ class _CameraScreenState extends State<CameraScreen> {
     });
     try {
       await _controller!.setFocusMode(FocusMode.auto);
-      await _controller!.setExposureMode(FocusMode.auto);
+      await _controller!.setExposureMode(ExposureMode.auto);
       await _controller!.setFocusPoint(point);
       await _controller!.setExposurePoint(point);
       HapticFeedback.selectionClick();
